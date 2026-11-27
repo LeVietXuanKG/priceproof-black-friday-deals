@@ -205,6 +205,14 @@ export function renderDealCard(d) {
       : `<a href="#/deal/${esc(d.id)}" class="compare-hint" style="color:var(--inflated)">Save $${Math.round(d.deltaVsBest)} at ${esc(d.bestStoreName)} &rarr;</a>`)
     : `<a href="#/deal/${esc(d.id)}" class="compare-hint">Price audit &rarr;</a>`;
 
+  const lo = Math.min(d.price, d.priorLow, d.typicalStreet) * 0.94;
+  const hi = Math.max(d.was, d.typicalStreet, d.price) * 1.03;
+  const span = Math.max(1, hi - lo);
+  const pos = (v) => Math.max(4, Math.min(96, Math.round(((v - lo) / span) * 100)));
+  const streetTag = d.vsStreetPct > 0
+    ? `-${d.vsStreetPct}% vs 90d avg (${fmtPrice(d.typicalStreet)})`
+    : `+${Math.abs(d.vsStreetPct)}% above 90d avg (${fmtPrice(d.typicalStreet)})`;
+
   return `
     <article class="deal-card tier-${esc(d.verdictTier)}">
       <div class="card-top">
@@ -212,7 +220,10 @@ export function renderDealCard(d) {
           <span class="store-tag">${esc(d.store)}</span>
           <span class="cat-tag">${esc(d.category)}</span>
         </div>
-        <span class="verdict-badge v-${esc(d.verdictTier)}">${esc(d.verdictLabel)}</span>
+        <div class="badge-pair">
+          <span class="score-chip s-${esc(d.verdictTier)}" title="PriceProof value score">${d.score}/100</span>
+          <span class="verdict-badge v-${esc(d.verdictTier)}">${esc(d.verdictLabel)}</span>
+        </div>
       </div>
       <h2 class="card-title"><a href="#/deal/${esc(d.id)}">${esc(d.title)}</a></h2>
       <div class="price-row">
@@ -221,6 +232,14 @@ export function renderDealCard(d) {
           <span class="was-price">${fmtPrice(d.was)}</span>
         </div>
         <span class="disc-pill ${d.verdictTier === 'inflated' ? 'muted-disc' : ''}">-${d.discountPct}% &middot; Save $${Math.round(d.savedUsd)}</span>
+      </div>
+      <div class="mini-meter" title="Price position vs prior low and 90-day street price">
+        <div class="mini-track">
+          <span class="mini-band" style="left:${pos(d.priorLow)}%;width:${Math.max(4, pos(d.typicalStreet) - pos(d.priorLow))}%"></span>
+          <span class="mini-tick" style="left:${pos(d.typicalStreet)}%"></span>
+          <span class="mini-dot d-${esc(d.verdictTier)}" style="left:${pos(d.price)}%"></span>
+        </div>
+        <span class="mini-caption ${d.vsStreetPct < 0 ? 'warn-cap' : ''}">${esc(streetTag)}</span>
       </div>
       <div class="evidence-line">${esc(d.verdictEvidence)}</div>
       <div class="promo-line">
@@ -348,7 +367,10 @@ export function renderComparisonDetail(deal) {
             <div style="background:var(--alt);border:1px solid var(--line);border-radius:6px;padding:8px 9px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
                 <span class="store-tag">${esc(r.store)}</span>
-                <span class="verdict-badge v-${esc(r.verdictTier)}">${esc(r.verdictLabel)}</span>
+                <div class="badge-pair">
+                  <span class="score-chip s-${esc(r.verdictTier)}">${r.score}/100</span>
+                  <span class="verdict-badge v-${esc(r.verdictTier)}">${esc(r.verdictLabel)}</span>
+                </div>
               </div>
               <div style="font:700 13px var(--serif);margin:4px 0 2px"><a href="#/deal/${esc(r.id)}" style="text-decoration:none">${esc(r.title)}</a></div>
               <div style="display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono)">
@@ -357,6 +379,14 @@ export function renderComparisonDetail(deal) {
               </div>
             </div>
           `).join('')}
+        </div>
+        <h2 style="margin-top:12px"><span>Shopper Action Checklist</span><span>${deal.peers.length > 1 ? 'Cross-Store Tip' : 'Buying Tip'}</span></h2>
+        <div class="evidence-line">
+          ${deal.peers.length > 1
+            ? `<div><strong>Best store price:</strong> ${esc(deal.bestStoreName)} at ${fmtPrice(deal.bestStorePrice)} (${deal.peers.length} stores checked).</div>
+               <div><strong>Before checkout:</strong> Confirm delivery vs. same-day pickup and holiday return window through Jan 2027.</div>`
+            : `<div><strong>Price check:</strong> ${deal.vsPriorLowDiff <= 0 ? 'Matches or beats tracked historical low.' : `$${deal.vsPriorLowDiff} above tracked historical low (${fmtPrice(deal.priorLow)}).`}</div>
+               <div><strong>Before checkout:</strong> Verify seller is first-party (${esc(deal.store)}) and clip any card/store rewards.</div>`}
         </div>
       </aside>
     </div>
@@ -373,7 +403,7 @@ function renderListView() {
     ${renderFilterBar()}
     ${renderActiveFilterChips(matched.length)}
     <section class="deals-grid" id="dealsGrid">
-      ${shown.length ? shown.map(renderDealCard).join('') : '<div class="panel" style="grid-column:1/-1;text-align:center;padding:24px">No deals match those filters. Click Reset to view all 38 verified Black Friday 2026 deals.</div>'}
+      ${shown.length ? shown.map(renderDealCard).join('') : `<div class="panel" style="grid-column:1/-1;text-align:center;padding:24px">No deals match those filters. Click Reset to view all ${SUMMARY.totalDeals} verified Black Friday 2026 deals.</div>`}
     </section>
     <div class="more-row">
       <span>Showing <strong>${shown.length}</strong> of <strong>${matched.length}</strong> matching verified deals (${SUMMARY.totalDeals} total in catalog)</span>
