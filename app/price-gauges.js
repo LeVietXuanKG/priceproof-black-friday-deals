@@ -48,7 +48,8 @@ export function renderCategoryIcon(category) {
     'PC & Components': '<rect x="3.5" y="3.5" width="7" height="7" rx="1"/><path d="M5.5 1.5v2M8.5 1.5v2M5.5 10.5v2M8.5 10.5v2M1.5 5.5h2M1.5 8.5h2M10.5 5.5h2M10.5 8.5h2"/>',
     'Gaming & Cameras': '<rect x="1.5" y="4" width="11" height="7" rx="2"/><path d="M4.5 6.2v2.6M3.2 7.5h2.6"/><circle cx="9.6" cy="6.8" r="0.6"/><circle cx="10.8" cy="8.1" r="0.6"/>',
     'Home & Kitchen': '<path d="M2 7l5-4.5L12 7"/><path d="M3.5 6.5V12h7V6.5"/>',
-    'Smart Home & Outdoor': '<path d="M1.5 11.5L5.8 4.5l2.7 4 1.6-2.2 2.4 5.2Z"/>',
+    'Smart Home & Health': '<path d="M3 7.5a4 4 0 0 1 8 0"/><path d="M5 9.5a2 2 0 0 1 4 0"/><circle cx="7" cy="11.5" r="0.8"/>',
+    'Outdoor & Apparel': '<path d="M1.5 11.5L5.8 4.5l2.7 4 1.6-2.2 2.4 5.2Z"/>',
   };
   const d = paths[category] || '<circle cx="7" cy="7" r="5"/>';
   return `<svg class="cat-ico" viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
