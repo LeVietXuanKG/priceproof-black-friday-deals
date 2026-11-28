@@ -231,7 +231,7 @@ export function renderDealCard(d) {
   const compareHtml = d.storeCount > 1
     ? (d.isBestStorePrice
       ? `<a href="#/deal/${esc(d.id)}" class="compare-hint">${d.spreadUsd >= 7 ? `Beats ${esc(d.worstStoreName)} by $${Math.round(d.spreadUsd)}` : `Compare ${d.storeCount} stores`} &rarr;</a>`
-      : `<a href="#/deal/${esc(d.id)}" class="compare-hint warn-link">Save $${Math.round(d.deltaVsBest)} at ${esc(d.bestStoreName)} &rarr;</a>`)
+      : `<a href="#/deal/${esc(d.id)}" class="compare-hint ${d.deltaVsBest >= 1 ? 'warn-link' : ''}">${d.deltaVsBest >= 1 ? `Save $${Math.round(d.deltaVsBest)} at ${esc(d.bestStoreName)}` : `Compare ${d.storeCount} stores`} &rarr;</a>`)
     : `<a href="#/deal/${esc(d.id)}" class="compare-hint">Price Audit &rarr;</a>`;
 
   const streetDelta = d.vsStreetPct > 0

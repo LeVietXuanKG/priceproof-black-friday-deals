@@ -23,7 +23,7 @@ export function filterDeals(deals, criteria, ignoreVerdict = false) {
     if (criteria.comparedOnly && d.storeCount < 2) return false;
     if (criteria.savedOnly && !criteria.savedIds.has(d.id)) return false;
     if (q) {
-      const hay = `${d.title} ${d.brand} ${d.store} ${d.category} ${d.verdictLabel} ${d.promo} ${d.code || ''}`.toLowerCase();
+      const hay = `${d.title} ${d.store} ${d.category} ${d.verdictLabel} ${d.promo} ${d.code || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;

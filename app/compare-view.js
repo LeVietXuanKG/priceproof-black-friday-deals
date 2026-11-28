@@ -158,6 +158,11 @@ export function renderDealAudit(deal, allDeals, clusters, summary, savedIds, hel
             <tbody>${peerRows}</tbody>
           </table>
         </div>
+        <div class="audit-grid" style="margin-top:9px;margin-bottom:0">
+          <div class="audit-cell"><div class="k">1. Direct Link Check</div><div class="v" style="font-size:11px">Retailer product URL + source proof</div></div>
+          <div class="audit-cell"><div class="k">2. Street Benchmark</div><div class="v" style="font-size:11px">Today vs 90d avg &amp; 2026 floor</div></div>
+          <div class="audit-cell"><div class="k">3. Fake-Sale Screen</div><div class="v" style="font-size:11px">Flags inflated MSRPs &amp; GC traps</div></div>
+        </div>
       </section>
 
       <aside class="panel">
