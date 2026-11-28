@@ -28,6 +28,11 @@ const STORE_SLUGS = {
   'Lenovo': 'lnv',
   'Apple Store': 'apl',
   'PlayStation Direct': 'dir',
+  'Sonos': 'sns',
+  'Dell': 'dll',
+  'Samsung': 'smg',
+  'Micro Center': 'mcr',
+  'Nordstrom': 'nrd',
 };
 
 export function getStoreClass(store) {
@@ -126,11 +131,11 @@ export function renderDetailBenchmarkChart(deal, fmtPrice) {
     return `
       <g>
         ${r.highlight ? `<rect x="4" y="${y - 3}" width="${w - 8}" height="26" rx="5" fill="${TIER_BAND[deal.verdictTier] || 'rgba(11,106,70,0.12)'}"/>` : ''}
-        <text x="${labelW - 10}" y="${y + 13}" text-anchor="end" fill="${r.highlight ? '#12161c' : '#4b5563'}" font-size="10.5" font-weight="${r.highlight ? '700' : '600'}" font-family="system-ui,sans-serif">${r.label}</text>
-        <rect x="${labelW}" y="${y + 2}" width="${barW}" height="16" rx="4" fill="#ece5d8"/>
-        <rect x="${labelW}" y="${y + 2}" width="${bw.toFixed(1)}" height="16" rx="4" fill="${r.fill}"/>
-        <rect x="${(lblX - 3).toFixed(1)}" y="${y + 2}" width="${(valStr.length * 7.2 + 6).toFixed(1)}" height="16" rx="3" fill="${r.highlight ? '#e7f4ed' : '#faf7f1'}" fill-opacity="0.92"/>
-        <text x="${lblX.toFixed(1)}" y="${y + 13.5}" fill="${r.text}" font-size="11" font-weight="700" font-family="monospace">${valStr}</text>
+        <text x="${labelW - 10}" y="${y + 13.5}" text-anchor="end" fill="${r.highlight ? '#12161c' : '#3f4856'}" font-size="11.5" font-weight="${r.highlight ? '800' : '600'}" font-family="system-ui,sans-serif">${r.label}</text>
+        <rect x="${labelW}" y="${y + 2}" width="${barW}" height="17" rx="4" fill="#ece5d8"/>
+        <rect x="${labelW}" y="${y + 2}" width="${bw.toFixed(1)}" height="17" rx="4" fill="${r.fill}"/>
+        <rect x="${(lblX - 3).toFixed(1)}" y="${y + 2}" width="${(valStr.length * 7.6 + 6).toFixed(1)}" height="17" rx="3" fill="${r.highlight ? '#e7f4ed' : '#faf7f1'}" fill-opacity="0.94"/>
+        <text x="${lblX.toFixed(1)}" y="${y + 14}" fill="${r.text}" font-size="11.8" font-weight="800" font-family="monospace">${valStr}</text>
       </g>
     `;
   }).join('');

@@ -122,7 +122,7 @@ export function renderDealAudit(deal, allDeals, clusters, summary, savedIds, hel
           <span class="det-sale">${fmtPrice(deal.price)}</span>
           ${deal.was > deal.price ? `<span class="det-was">${fmtPrice(deal.was)}</span>` : ''}
           <span class="disc-pill ${deal.verdictTier === 'inflated' || deal.discountPct === 0 ? 'muted-disc' : ''}">
-            ${deal.discountPct > 0 ? `-${deal.discountPct}% &middot; Save ${fmtPrice(deal.savedUsd)}` : '0% cash off &middot; Gift card only'}
+            ${deal.discountPct > 0 ? `-${deal.discountPct}% &middot; Save ${fmtPrice(deal.savedUsd)}` : (deal.promo.toLowerCase().includes('gift card') ? '0% cash off &middot; Gift card only' : '0% off &middot; Full price')}
           </span>
           ${deal.code ? `<button type="button" class="code-pill" data-code="${esc(deal.code)}">Code: ${esc(deal.code)}</button>` : ''}
         </div>

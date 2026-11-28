@@ -67,7 +67,7 @@ function parseRoute() {
       state.sortBy = q.get('sort') || 'score';
       state.comparedOnly = q.get('cmp') === '1';
       state.savedOnly = q.get('saved') === '1';
-      if (q.get('limit')) state.limit = Math.max(3, Number(q.get('limit')) || 12);
+      if (q.get('limit')) state.limit = Math.max(2, Number(q.get('limit')) || 12);
     }
   }
   if (routePart === '#/compare') return { view: 'compare' };
@@ -143,14 +143,14 @@ export function renderFilterBar(ctxCounts) {
 
   return `
     <section class="filter-bar" aria-label="Search and filter deals">
-      <input id="searchInput" class="search-input" type="search" value="${esc(state.search)}" placeholder="Search product, brand, store, code..." autocomplete="off">
-      <select id="catSelect" class="filter-select" aria-label="Category">
+      <input id="searchInput" class="search-input ${state.search.trim() ? 'is-active' : ''}" type="search" value="${esc(state.search)}" placeholder="Search product, brand, store, code..." autocomplete="off">
+      <select id="catSelect" class="filter-select ${state.category !== 'all' ? 'is-active' : ''}" aria-label="Category">
         <option value="all">All Categories (${FACETS.categories.length})</option>${catOpts}
       </select>
-      <select id="storeSelect" class="filter-select" aria-label="Store">
+      <select id="storeSelect" class="filter-select ${state.store !== 'all' ? 'is-active' : ''}" aria-label="Store">
         <option value="all">All Stores (${FACETS.stores.length})</option>${storeOpts}
       </select>
-      <select id="discSelect" class="filter-select" aria-label="Minimum discount">
+      <select id="discSelect" class="filter-select ${state.minDiscount > 0 ? 'is-active' : ''}" aria-label="Minimum discount">
         <option value="0" ${state.minDiscount === 0 ? 'selected' : ''}>Any Discount</option>
         <option value="15" ${state.minDiscount === 15 ? 'selected' : ''}>15%+ Off</option>
         <option value="25" ${state.minDiscount === 25 ? 'selected' : ''}>25%+ Off</option>
@@ -158,7 +158,7 @@ export function renderFilterBar(ctxCounts) {
         <option value="45" ${state.minDiscount === 45 ? 'selected' : ''}>45%+ Off</option>
       </select>
       <div class="pill-row" id="verdictPills">${verdictBtns}</div>
-      <select id="sortSelect" class="filter-select" aria-label="Sort deals">
+      <select id="sortSelect" class="filter-select ${state.sortBy !== 'score' ? 'is-active' : ''}" aria-label="Sort deals">
         <option value="score" ${state.sortBy === 'score' ? 'selected' : ''}>Sort: Best Value Score</option>
         <option value="discount" ${state.sortBy === 'discount' ? 'selected' : ''}>Sort: Biggest % Off</option>
         <option value="savings" ${state.sortBy === 'savings' ? 'selected' : ''}>Sort: Most $ Saved</option>
@@ -213,11 +213,24 @@ export function renderRedFlagStrip() {
   `;
 }
 
+export function renderPeerStrip(d) {
+  if (d.storeCount < 2) return '';
+  const ordered = [...d.peers].sort((a, b) => (a.price - b.price) || (a.id === d.id ? -1 : b.id === d.id ? 1 : a.store.localeCompare(b.store)));
+  const items = ordered.slice(0, 3).map((p, idx) => {
+    const diff = p.price - d.bestStorePrice;
+    const isBest = diff <= 0;
+    const shortStore = p.store.replace(' Store', '').replace(' Direct', '');
+    const suffix = isBest ? (idx === 0 ? ' BEST' : ' TIE') : (diff >= 1 ? ` +$${Math.round(diff)}` : '');
+    return `<span class="peer-pill ${isBest ? 'peer-best' : 'peer-over'}">${esc(shortStore)} ${fmtPrice(p.price)}${suffix}</span>`;
+  }).join('');
+  return `<a href="#/deal/${esc(d.id)}" class="peer-strip" title="Compare same product across ${d.storeCount} stores">${items}</a>`;
+}
+
 export function renderDealCard(d) {
   const saved = state.savedIds.has(d.id);
   const compareHtml = d.storeCount > 1
     ? (d.isBestStorePrice
-      ? `<a href="#/deal/${esc(d.id)}" class="compare-hint">${d.spreadUsd >= 7 ? `Best of ${d.storeCount} (beats ${esc(d.worstStoreName)} by $${Math.round(d.spreadUsd)})` : `Compare ${d.storeCount} stores`} &rarr;</a>`
+      ? `<a href="#/deal/${esc(d.id)}" class="compare-hint">${d.spreadUsd >= 7 ? `Beats ${esc(d.worstStoreName)} by $${Math.round(d.spreadUsd)}` : `Compare ${d.storeCount} stores`} &rarr;</a>`
       : `<a href="#/deal/${esc(d.id)}" class="compare-hint warn-link">Save $${Math.round(d.deltaVsBest)} at ${esc(d.bestStoreName)} &rarr;</a>`)
     : `<a href="#/deal/${esc(d.id)}" class="compare-hint">Price Audit &rarr;</a>`;
 
@@ -244,7 +257,7 @@ export function renderDealCard(d) {
           ${d.was > d.price ? `<span class="was-price">${fmtPrice(d.was)}</span>` : ''}
         </div>
         <span class="disc-pill ${d.verdictTier === 'inflated' || d.discountPct === 0 ? 'muted-disc' : ''}">
-          ${d.discountPct > 0 ? `-${d.discountPct}% &middot; Save $${Math.round(d.savedUsd).toLocaleString()}` : '0% cash &middot; GC only'}
+          ${d.discountPct > 0 ? `-${d.discountPct}% &middot; Save $${Math.round(d.savedUsd).toLocaleString()}` : (d.promo.toLowerCase().includes('gift card') ? '0% cash &middot; GC only' : '0% off &middot; Full price')}
         </span>
       </div>
       <div class="gauge-row" title="Verified today price vs 90-day street average and prior low">
@@ -255,6 +268,7 @@ export function renderDealCard(d) {
         </div>
       </div>
       <div class="evidence-line">${esc(d.verdictEvidence)}</div>
+      ${renderPeerStrip(d)}
       <div class="promo-line">
         <span class="promo-txt">
           ${d.code ? `<button type="button" class="code-pill" data-code="${esc(d.code)}">${esc(d.code)}</button> ` : ''}${esc(d.promo)}
