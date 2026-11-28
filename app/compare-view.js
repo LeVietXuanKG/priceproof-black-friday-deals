@@ -1,5 +1,5 @@
 // Forensic single-deal audit (#/deal/:id) and full cross-store comparison matrix (#/compare).
-import { getStoreClass, renderCategoryIcon, renderDetailHistoryChart } from './price-charts.js';
+import { getStoreClass, renderCategoryIcon, renderDetailBenchmarkChart } from './price-gauges.js';
 
 function esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -41,7 +41,7 @@ export function renderCompareMatrix(clusters, summary, helpers) {
           <thead>
             <tr>
               <th>Product &amp; Category</th>
-              <th>Verified Direct Store Offers (Click Store for 90-Day Audit)</th>
+              <th>Verified Direct Store Offers (Click Store for Price Audit)</th>
               <th class="r">Best Price</th>
               <th class="r">Store Gap</th>
               <th class="r">Cheapest Store</th>
@@ -77,7 +77,7 @@ export function renderDealAudit(deal, allDeals, clusters, summary, savedIds, hel
         <td class="r">${p.discountPct > 0 ? `-${p.discountPct}%` : '0%'}</td>
         <td>${gapTxt}</td>
         <td><span class="verdict-badge v-${esc(p.verdictTier)}">${esc(p.verdictLabel)}</span></td>
-        <td class="promo-cell">${esc(p.promo)}</td>
+        <td class="promo-cell">${p.code ? `<button type="button" class="code-pill" data-code="${esc(p.code)}">${esc(p.code)}</button> ` : ''}${esc(p.promo)}</td>
         <td class="r"><a href="${esc(p.url)}" class="cta-store" target="_blank" rel="noopener noreferrer">Product &nearr;</a></td>
       </tr>
     `;
@@ -133,21 +133,21 @@ export function renderDealAudit(deal, allDeals, clusters, summary, savedIds, hel
 
         <div class="meter-box">
           <div class="meter-head">
-            <span class="stat-k">90-Day Audited Price Trajectory (Sep 1 &ndash; Nov 28, 2026)</span>
-            <span class="meter-key"><span><i class="mk-d" style="background:#9ca3af"></i>List</span><span><i class="mk-d" style="background:#175096"></i>90d Street</span><span><i class="mk-d" style="background:#c6351d"></i>Today</span></span>
+            <span class="stat-k">Verified Price Benchmarks (Checked Nov 28, 2026 UTC)</span>
+            <span class="meter-key"><span><i class="mk-d" style="background:#b8c0cc"></i>MSRP</span><span><i class="mk-d" style="background:#175096"></i>90d Street</span><span><i class="mk-d" style="background:#0b6a46"></i>Today</span></span>
           </div>
-          ${renderDetailHistoryChart(deal, fmtPrice)}
+          ${renderDetailBenchmarkChart(deal, fmtPrice)}
           <div class="meter-labels">
-            <span style="color:var(--drop)">Today: ${fmtPrice(deal.price)}</span>
-            <span style="color:var(--low)">Prior Low: ${fmtPrice(deal.priorLow)}</span>
-            <span style="color:var(--strong)">90d Street: ${fmtPrice(deal.typicalStreet)}</span>
+            <span style="color:var(--low)">Today: ${fmtPrice(deal.price)}</span>
+            <span style="color:var(--strong)">Prior 2026 Low: ${fmtPrice(deal.priorLow)}</span>
+            <span>90d Street: ${fmtPrice(deal.typicalStreet)}</span>
             <span>List / Usual: ${fmtPrice(deal.was)}</span>
           </div>
         </div>
 
         <div class="audit-grid">
           <div class="audit-cell"><div class="k">Exact Math Audit</div><div class="v">${deal.discountPct > 0 ? `-${deal.discountPct}% (${fmtPrice(deal.savedUsd)})` : '0% Cash Off'}</div></div>
-          <div class="audit-cell"><div class="k">Vs. 90-Day Street</div><div class="v" style="color:${deal.vsStreetPct > 0 ? 'var(--low)' : 'var(--inflated)'}">${deal.vsStreetPct > 0 ? `-${deal.vsStreetPct}%` : `+${Math.abs(deal.vsStreetPct)}% above`}</div></div>
+          <div class="audit-cell"><div class="k">Vs. 90-Day Street</div><div class="v" style="color:${deal.vsStreetPct > 0 ? 'var(--low)' : 'var(--inflated)'}">${deal.vsStreetPct > 0 ? `-${deal.vsStreetPct}% below` : `+${Math.abs(deal.vsStreetPct)}% above`}</div></div>
           <div class="audit-cell"><div class="k">Store Price Rank</div><div class="v">${deal.peers.length > 1 ? (deal.isBestStorePrice ? `#1 of ${deal.peers.length} stores` : `+$${Math.round(deal.deltaVsBest)} vs best`) : 'Single store'}</div></div>
         </div>
 

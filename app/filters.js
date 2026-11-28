@@ -1,4 +1,4 @@
-// Pure search, facet counting, filtering, and shopper sorting module for PriceProof.
+// Pure search, contextual facet counting, filtering, sorting, and cover diversity module.
 
 export function extractFacets(deals) {
   const countMap = (key) => {
@@ -12,13 +12,13 @@ export function extractFacets(deals) {
   };
 }
 
-export function filterDeals(deals, criteria) {
+export function filterDeals(deals, criteria, ignoreVerdict = false) {
   const q = (criteria.search || '').trim().toLowerCase();
   const minDisc = Number(criteria.minDiscount) || 0;
   return deals.filter((d) => {
     if (criteria.category && criteria.category !== 'all' && d.category !== criteria.category) return false;
     if (criteria.store && criteria.store !== 'all' && d.store !== criteria.store) return false;
-    if (criteria.verdict && criteria.verdict !== 'all' && d.verdictTier !== criteria.verdict) return false;
+    if (!ignoreVerdict && criteria.verdict && criteria.verdict !== 'all' && d.verdictTier !== criteria.verdict) return false;
     if (minDisc > 0 && d.discountPct < minDisc) return false;
     if (criteria.comparedOnly && d.storeCount < 2) return false;
     if (criteria.savedOnly && !criteria.savedIds.has(d.id)) return false;
@@ -28,6 +28,16 @@ export function filterDeals(deals, criteria) {
     }
     return true;
   });
+}
+
+export function computeContextualCounts(deals, criteria) {
+  // Contextual verdict counts matching current search/category/store/discount filters (always honest).
+  const base = filterDeals(deals, criteria, true);
+  const counts = { all: base.length, low: 0, strong: 0, routine: 0, inflated: 0 };
+  for (const d of base) {
+    if (counts[d.verdictTier] !== undefined) counts[d.verdictTier]++;
+  }
+  return counts;
 }
 
 export function sortDeals(deals, sortBy) {
@@ -42,22 +52,40 @@ export function sortDeals(deals, sortBy) {
     case 'price_desc':
       return copy.sort((a, b) => b.price - a.price);
     default:
-      // Default shopper-first ranking: highest value score, preferring unique store/category leaders at the top.
-      return copy.sort((a, b) => b.score - a.score || b.spreadUsd - a.spreadUsd || b.savedUsd - a.savedUsd || a.price - b.price);
+      return copy.sort((a, b) => {
+        const aFeat = a.featuredRank ? (10 - a.featuredRank) : 0;
+        const bFeat = b.featuredRank ? (10 - b.featuredRank) : 0;
+        return (b.score - a.score)
+          || (bFeat - aFeat)
+          || (b.spreadUsd - a.spreadUsd)
+          || (b.savedUsd - a.savedUsd)
+          || (a.price - b.price);
+      });
   }
 }
 
 export function diversifyLeadingDeals(sortedDeals, count = 6) {
-  // Keep top shopper-value leaders while surfacing distinct categories & retailers on page 1 when unfiltered.
+  // Surface top shopper-value leaders (prioritizing featured & cross-store verified winners)
+  // across 6 distinct categories & 6 distinct retailers on page 1 when unfiltered.
   if (sortedDeals.length <= count) return sortedDeals;
+  const featured = sortedDeals
+    .filter((d) => d.featuredRank)
+    .sort((a, b) => a.featuredRank - b.featuredRank);
+  const pool = [...featured, ...sortedDeals.filter((d) => !d.featuredRank)];
+
   const picked = [];
   const usedGroups = new Set();
   const usedCats = new Set();
   const usedStores = new Set();
   const rest = [];
 
-  for (const d of sortedDeals) {
-    if (picked.length < count && d.verdictTier === 'low' && !usedGroups.has(d.productGroup) && !usedCats.has(d.category) && !usedStores.has(d.store)) {
+  for (const d of pool) {
+    const canPick = picked.length < count
+      && (d.verdictTier === 'low' || d.verdictTier === 'strong')
+      && !usedGroups.has(d.productGroup)
+      && !usedCats.has(d.category)
+      && !usedStores.has(d.store);
+    if (canPick) {
       picked.push(d);
       usedGroups.add(d.productGroup);
       usedCats.add(d.category);

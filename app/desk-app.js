@@ -1,8 +1,9 @@
-// PriceProof main application controller: hash router, live search/filters, shortlist & catalog grid.
+// PriceProof main application controller: hash router, live search/filters, contextual facets, shortlist & catalog grid.
 import { CATALOG_CHECKED_UTC, RAW_DEALS } from './deals-catalog.js';
-import { buildComparisonGroups, evaluateDealQuality, extractComparisonClusters, summarizeCatalog } from './verdict-engine.js';
-import { diversifyLeadingDeals, extractFacets, filterDeals, sortDeals } from './filters.js';
-import { getStoreClass, renderCardSparkline, renderCategoryIcon } from './price-charts.js';
+import { evaluateDealQuality, summarizeCatalog } from './verdict-engine.js';
+import { buildComparisonGroups, extractComparisonClusters } from './store-matcher.js';
+import { computeContextualCounts, diversifyLeadingDeals, extractFacets, filterDeals, sortDeals } from './filters.js';
+import { getStoreClass, renderCardPriceGauge, renderCategoryIcon } from './price-gauges.js';
 import { renderCompareMatrix, renderDealAudit } from './compare-view.js';
 import { computeBasketSummary, renderBasketBanner } from './shortlist-basket.js';
 
@@ -12,9 +13,9 @@ const SUMMARY = summarizeCatalog(ALL_DEALS);
 const FACETS = extractFacets(ALL_DEALS);
 
 function loadSavedIds() {
-  const defaults = ['macbook-air-m5-amazon', 'airpods-pro-3-amazon', 'ninja-slushi-walmart'];
+  const defaults = ['macbook-air-m5-amazon', 'sony-wh1000xm5-bestbuy', 'dyson-v9-motorbar-target'];
   try {
-    const raw = window.localStorage.getItem('priceproof_shortlist_v4');
+    const raw = window.localStorage.getItem('priceproof_shortlist_v5');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return new Set(parsed);
@@ -91,48 +92,53 @@ export function renderHeaderControls(route) {
 }
 
 export function renderStatsRibbon(visibleDeals) {
-  const realCount = visibleDeals.filter((d) => d.verdictTier === 'low' || d.verdictTier === 'strong').length;
-  const warnedCount = visibleDeals.filter((d) => d.verdictTier === 'routine' || d.verdictTier === 'inflated').length;
-  const avgDisc = visibleDeals.length
-    ? Math.round(visibleDeals.reduce((s, d) => s + d.discountPct, 0) / visibleDeals.length)
-    : 0;
+  const lows = visibleDeals.filter((d) => d.verdictTier === 'low').length;
+  const strongs = visibleDeals.filter((d) => d.verdictTier === 'strong').length;
+  const inflated = visibleDeals.filter((d) => d.verdictTier === 'inflated').length;
+  const routine = visibleDeals.filter((d) => d.verdictTier === 'routine').length;
+  const visibleStores = new Set(visibleDeals.map((d) => d.store)).size;
+  const genuineDeals = visibleDeals.filter((d) => d.verdictTier === 'low' || d.verdictTier === 'strong');
+  const avgDisc = genuineDeals.length
+    ? Math.round(genuineDeals.reduce((s, d) => s + d.discountPct, 0) / genuineDeals.length)
+    : (visibleDeals.length ? Math.round(visibleDeals.reduce((s, d) => s + d.discountPct, 0) / visibleDeals.length) : 0);
+
   return `
     <section class="stats-ribbon" aria-label="Catalog verification summary">
       <div class="stat-box">
         <div class="stat-k">Verified Direct Deals</div>
         <div class="stat-v">${visibleDeals.length} / ${SUMMARY.totalDeals}</div>
-        <div class="stat-s">${SUMMARY.storeCount} retailers &middot; 100% direct product URLs</div>
+        <div class="stat-s">${visibleStores} of ${SUMMARY.storeCount} stores &middot; 100% direct product URLs</div>
       </div>
       <div class="stat-box">
         <div class="stat-k">Genuine Lows &amp; Strong Buys</div>
-        <div class="stat-v" style="color:var(--low)">${realCount} verified</div>
-        <div class="stat-s">${SUMMARY.counts.low} all-time lows &middot; ${SUMMARY.counts.strong} strong drops</div>
+        <div class="stat-v" style="color:var(--low)">${lows + strongs} verified</div>
+        <div class="stat-s">${lows} all-time lows &middot; ${strongs} strong drops</div>
       </div>
       <div class="stat-box">
         <div class="stat-k">Fake / Routine Traps Flagged</div>
-        <div class="stat-v" style="color:var(--inflated)">${warnedCount} flagged</div>
-        <div class="stat-s">${SUMMARY.counts.inflated} inflated MSRP &middot; ${SUMMARY.counts.routine} routine/overpriced</div>
+        <div class="stat-v" style="color:var(--inflated)">${inflated + routine} flagged</div>
+        <div class="stat-s">${inflated} inflated MSRP &middot; ${routine} routine/overpriced</div>
       </div>
       <div class="stat-box">
-        <div class="stat-k">Avg Discount &amp; Store Compare</div>
+        <div class="stat-k">Genuine Avg Off &amp; Compares</div>
         <div class="stat-v">${avgDisc}% off</div>
-        <div class="stat-s">${SUMMARY.comparedProducts} cross-store audits &middot; up to $300 spread</div>
+        <div class="stat-s">${SUMMARY.comparedProducts} cross-store audits &middot; ${SUMMARY.promoCodeCount} promo codes</div>
       </div>
     </section>
   `;
 }
 
-export function renderFilterBar() {
+export function renderFilterBar(ctxCounts) {
   const catOpts = FACETS.categories.map(([c, n]) =>
     `<option value="${esc(c)}" ${state.category === c ? 'selected' : ''}>${esc(c)} (${n})</option>`).join('');
   const storeOpts = FACETS.stores.map(([s, n]) =>
     `<option value="${esc(s)}" ${state.store === s ? 'selected' : ''}>${esc(s)} (${n})</option>`).join('');
   const verdictBtns = [
-    ['all', `All (${SUMMARY.totalDeals})`],
-    ['low', `All-Time Low (${SUMMARY.counts.low})`],
-    ['strong', `Strong (${SUMMARY.counts.strong})`],
-    ['routine', `Routine (${SUMMARY.counts.routine})`],
-    ['inflated', `Inflated (${SUMMARY.counts.inflated})`],
+    ['all', `All (${ctxCounts.all})`],
+    ['low', `All-Time Low (${ctxCounts.low})`],
+    ['strong', `Strong (${ctxCounts.strong})`],
+    ['routine', `Routine (${ctxCounts.routine})`],
+    ['inflated', `Inflated (${ctxCounts.inflated})`],
   ].map(([v, lbl]) => `<button type="button" class="pill-btn ${state.verdict === v ? 'active' : ''}" data-verdict="${v}">${lbl}</button>`).join('');
 
   return `
@@ -189,7 +195,7 @@ export function renderRedFlagStrip() {
   return `
     <section class="alert-strip" aria-label="Fake sale and inflated MSRP alerts">
       <div class="alert-head">
-        <span>Honest Deal Watch: Inflated List Prices &amp; Gift-Card Traps Flagged Today</span>
+        <span>Honest Deal Watch: Inflated List Prices &amp; Gift-Card Traps Flagged Nov 28</span>
         <span>${SUMMARY.counts.inflated} Inflated MSRP &middot; ${SUMMARY.counts.routine} Routine / Overpriced</span>
       </div>
       <div class="alert-grid">
@@ -211,9 +217,9 @@ export function renderDealCard(d) {
   const saved = state.savedIds.has(d.id);
   const compareHtml = d.storeCount > 1
     ? (d.isBestStorePrice
-      ? `<a href="#/deal/${esc(d.id)}" class="compare-hint">${d.spreadUsd >= 7 ? `Best of ${d.storeCount} (beats ${esc(d.worstStoreName)} by $${Math.round(d.spreadUsd)})` : `Best of ${d.storeCount} stores`} &rarr;</a>`
+      ? `<a href="#/deal/${esc(d.id)}" class="compare-hint">${d.spreadUsd >= 7 ? `Best of ${d.storeCount} (beats ${esc(d.worstStoreName)} by $${Math.round(d.spreadUsd)})` : `Compare ${d.storeCount} stores`} &rarr;</a>`
       : `<a href="#/deal/${esc(d.id)}" class="compare-hint warn-link">Save $${Math.round(d.deltaVsBest)} at ${esc(d.bestStoreName)} &rarr;</a>`)
-    : `<a href="#/deal/${esc(d.id)}" class="compare-hint">90d Audit &rarr;</a>`;
+    : `<a href="#/deal/${esc(d.id)}" class="compare-hint">Price Audit &rarr;</a>`;
 
   const streetDelta = d.vsStreetPct > 0
     ? `-${d.vsStreetPct}% vs 90d`
@@ -241,11 +247,11 @@ export function renderDealCard(d) {
           ${d.discountPct > 0 ? `-${d.discountPct}% &middot; Save $${Math.round(d.savedUsd).toLocaleString()}` : '0% cash &middot; GC only'}
         </span>
       </div>
-      <div class="spark-row" title="90-day tracked price curve vs 90-day street average">
-        ${renderCardSparkline(d)}
-        <div class="spark-meta">
-          <div class="spark-delta ${d.vsStreetPct <= 0 ? 'warn-cap' : ''}">${esc(streetDelta)}</div>
-          <div class="spark-ref">90d avg ${fmtPrice(d.typicalStreet)}</div>
+      <div class="gauge-row" title="Verified today price vs 90-day street average and prior low">
+        ${renderCardPriceGauge(d)}
+        <div class="gauge-meta">
+          <div class="gauge-delta ${d.vsStreetPct <= 0 ? 'warn-cap' : ''}">${esc(streetDelta)}</div>
+          <div class="gauge-ref">90d ${fmtPrice(d.typicalStreet)} &middot; Low ${fmtPrice(d.priorLow)}</div>
         </div>
       </div>
       <div class="evidence-line">${esc(d.verdictEvidence)}</div>
@@ -271,6 +277,7 @@ export function renderDealCard(d) {
 
 function renderListView() {
   const isDefaultView = !state.search.trim() && state.category === 'all' && state.store === 'all' && state.verdict === 'all' && state.minDiscount === 0 && !state.comparedOnly && !state.savedOnly && state.sortBy === 'score';
+  const ctxCounts = computeContextualCounts(ALL_DEALS, state);
   const sorted = sortDeals(filterDeals(ALL_DEALS, state), state.sortBy);
   const matched = isDefaultView ? diversifyLeadingDeals(sorted, 6) : sorted;
   const shown = matched.slice(0, state.limit);
@@ -279,7 +286,7 @@ function renderListView() {
 
   app.innerHTML = `
     ${renderStatsRibbon(matched)}
-    ${renderFilterBar()}
+    ${renderFilterBar(ctxCounts)}
     ${renderActiveFilterChips(matched.length)}
     ${basket}
     <section class="deals-grid" id="dealsGrid">
@@ -319,7 +326,7 @@ function bindGlobalActions() {
       const id = saveBtn.dataset.save;
       if (state.savedIds.has(id)) state.savedIds.delete(id);
       else state.savedIds.add(id);
-      try { window.localStorage.setItem('priceproof_shortlist_v4', JSON.stringify([...state.savedIds])); } catch {}
+      try { window.localStorage.setItem('priceproof_shortlist_v5', JSON.stringify([...state.savedIds])); } catch {}
       renderCurrentView();
       return;
     }
@@ -350,8 +357,8 @@ function renderCurrentView() {
     renderListView();
   }
   document.getElementById('siteFooter').innerHTML = `
-    <span>PriceProof &middot; ${SUMMARY.totalDeals} Black Friday 2026 deals verified ${esc(fmtChecked(CATALOG_CHECKED_UTC))} across ${SUMMARY.storeCount} stores (direct product links + source proofs).</span>
-    <span>Discount math audited automatically; 90-day street baselines expose inflated MSRPs &amp; gift-card traps.</span>
+    <span>PriceProof &middot; ${SUMMARY.totalDeals} Black Friday &amp; Cyber Weekend 2026 deals verified ${esc(fmtChecked(CATALOG_CHECKED_UTC))} across ${SUMMARY.storeCount} stores (direct product links + source proofs).</span>
+    <span>Discount math audited live; 90-day street &amp; prior-low benchmarks expose inflated MSRPs &amp; gift-card traps.</span>
   `;
   window.scrollTo(0, 0);
   window.__shotReady = true;
