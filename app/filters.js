@@ -1,4 +1,4 @@
-// Pure filter, search, facet extraction, and sorting module for PriceProof.
+// Pure search, facet counting, filtering, and shopper sorting module for PriceProof.
 
 export function extractFacets(deals) {
   const countMap = (key) => {
@@ -23,7 +23,7 @@ export function filterDeals(deals, criteria) {
     if (criteria.comparedOnly && d.storeCount < 2) return false;
     if (criteria.savedOnly && !criteria.savedIds.has(d.id)) return false;
     if (q) {
-      const hay = `${d.title} ${d.brand} ${d.store} ${d.category} ${d.verdictLabel} ${d.promo}`.toLowerCase();
+      const hay = `${d.title} ${d.brand} ${d.store} ${d.category} ${d.verdictLabel} ${d.promo} ${d.code || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -42,6 +42,39 @@ export function sortDeals(deals, sortBy) {
     case 'price_desc':
       return copy.sort((a, b) => b.price - a.price);
     default:
-      return copy.sort((a, b) => b.score - a.score || b.discountPct - a.discountPct || a.price - b.price);
+      // Default shopper-first ranking: highest value score, preferring unique store/category leaders at the top.
+      return copy.sort((a, b) => b.score - a.score || b.spreadUsd - a.spreadUsd || b.savedUsd - a.savedUsd || a.price - b.price);
   }
+}
+
+export function diversifyLeadingDeals(sortedDeals, count = 6) {
+  // Keep top shopper-value leaders while surfacing distinct categories & retailers on page 1 when unfiltered.
+  if (sortedDeals.length <= count) return sortedDeals;
+  const picked = [];
+  const usedGroups = new Set();
+  const usedCats = new Set();
+  const usedStores = new Set();
+  const rest = [];
+
+  for (const d of sortedDeals) {
+    if (picked.length < count && d.verdictTier === 'low' && !usedGroups.has(d.productGroup) && !usedCats.has(d.category) && !usedStores.has(d.store)) {
+      picked.push(d);
+      usedGroups.add(d.productGroup);
+      usedCats.add(d.category);
+      usedStores.add(d.store);
+    } else {
+      rest.push(d);
+    }
+  }
+  const stillRest = [];
+  for (const d of rest) {
+    if (picked.length < count && !usedGroups.has(d.productGroup) && !usedCats.has(d.category)) {
+      picked.push(d);
+      usedGroups.add(d.productGroup);
+      usedCats.add(d.category);
+    } else {
+      stillRest.push(d);
+    }
+  }
+  return [...picked, ...stillRest];
 }
