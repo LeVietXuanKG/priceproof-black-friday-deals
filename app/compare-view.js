@@ -32,7 +32,7 @@ export function renderCompareMatrix(clusters, summary, helpers) {
   return `
     <div class="sub-nav">
       <a href="#/" class="nav-pill">&larr; Back to All ${summary.totalDeals} Deals</a>
-      <span class="cat-tag">${clusters.length} identical products side-by-side across ${summary.storeCount} retailers</span>
+      <span class="cat-tag">${clusters.length} identical products compared side-by-side across ${summary.storeCount} retailers</span>
     </div>
     <section class="panel">
       <h2><span>Cross-Store Live Price Matrix (${clusters.length} Products Compared)</span><span>Sorted by Largest Store Price Gap</span></h2>
@@ -41,7 +41,7 @@ export function renderCompareMatrix(clusters, summary, helpers) {
           <thead>
             <tr>
               <th>Product &amp; Category</th>
-              <th>Verified Store Prices (Click Any Store for 90-Day Audit)</th>
+              <th>Verified Direct Store Offers (Click Store for 90-Day Audit)</th>
               <th class="r">Best Price</th>
               <th class="r">Store Gap</th>
               <th class="r">Cheapest Store</th>
@@ -78,7 +78,7 @@ export function renderDealAudit(deal, allDeals, clusters, summary, savedIds, hel
         <td>${gapTxt}</td>
         <td><span class="verdict-badge v-${esc(p.verdictTier)}">${esc(p.verdictLabel)}</span></td>
         <td class="promo-cell">${esc(p.promo)}</td>
-        <td class="r"><a href="${esc(p.url)}" class="cta-store" target="_blank" rel="noopener noreferrer">Open &nearr;</a></td>
+        <td class="r"><a href="${esc(p.url)}" class="cta-store" target="_blank" rel="noopener noreferrer">Product &nearr;</a></td>
       </tr>
     `;
   }).join('');
@@ -154,17 +154,17 @@ export function renderDealAudit(deal, allDeals, clusters, summary, savedIds, hel
         <h2 class="sec-h2"><span>Cross-Store Comparison (${deal.peers.length} ${deal.peers.length === 1 ? 'Store' : 'Stores'} Checked)</span><span>Best: ${esc(deal.bestStoreName)} ${fmtPrice(deal.bestStorePrice)}</span></h2>
         <div class="table-scroll">
           <table class="comp-table">
-            <thead><tr><th>Store</th><th class="r">Sale</th><th class="r">Usual</th><th class="r">Off</th><th>Gap</th><th>Verdict</th><th>Terms / Code</th><th class="r">Link</th></tr></thead>
+            <thead><tr><th>Store</th><th class="r">Sale</th><th class="r">Usual</th><th class="r">Off</th><th>Gap</th><th>Verdict</th><th>Terms / Code</th><th class="r">Direct Link</th></tr></thead>
             <tbody>${peerRows}</tbody>
           </table>
         </div>
       </section>
 
       <aside class="panel">
-        <h2><span>Verification Record &amp; Math Proof</span><span>Nov 28 UTC</span></h2>
+        <h2><span>Verification Record &amp; Source Proof</span><span>Nov 28 UTC</span></h2>
         <div class="evidence-line" style="margin-bottom:9px">
           <div><strong>Store:</strong> ${esc(deal.store)} &middot; <strong>Checked:</strong> ${esc(fmtChecked(deal.checked))}</div>
-          <div><strong>Source:</strong> ${esc(deal.source)}</div>
+          <div><strong>Source:</strong> ${esc(deal.source)}${deal.sourceUrl ? ` &middot; <a href="${esc(deal.sourceUrl)}" class="compare-hint" target="_blank" rel="noopener noreferrer">Source Proof &nearr;</a>` : ''}</div>
           <div><strong>Terms:</strong> ${esc(deal.promo)}</div>
           <div><strong>Formula:</strong> (${fmtPrice(deal.was)} &minus; ${fmtPrice(deal.price)}) &divide; ${fmtPrice(deal.was)} = ${deal.discountPct}%</div>
         </div>

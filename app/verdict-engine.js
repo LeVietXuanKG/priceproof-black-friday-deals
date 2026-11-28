@@ -32,7 +32,7 @@ export function evaluateDealQuality(deal) {
   const savingsLift = deal.verdictTier === 'low' || deal.verdictTier === 'strong'
     ? Math.min(9, Math.log10(savedUsd + 1) * 2.8)
     : 0;
-  const codeBoost = deal.code ? 8 : 0;
+  const codeBoost = deal.code ? 3 : 0;
   const rawScore = tierBase + Math.max(0, vsStreetPct) * 0.56 + (vsPriorLowDiff <= 0 ? 10 : 0) + savingsLift + codeBoost;
   const score = Math.max(5, Math.min(99, Math.round(rawScore)));
 

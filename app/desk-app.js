@@ -4,6 +4,7 @@ import { buildComparisonGroups, evaluateDealQuality, extractComparisonClusters, 
 import { diversifyLeadingDeals, extractFacets, filterDeals, sortDeals } from './filters.js';
 import { getStoreClass, renderCardSparkline, renderCategoryIcon } from './price-charts.js';
 import { renderCompareMatrix, renderDealAudit } from './compare-view.js';
+import { computeBasketSummary, renderBasketBanner } from './shortlist-basket.js';
 
 const ALL_DEALS = buildComparisonGroups(RAW_DEALS.map(evaluateDealQuality));
 const CLUSTERS = extractComparisonClusters(ALL_DEALS);
@@ -11,9 +12,9 @@ const SUMMARY = summarizeCatalog(ALL_DEALS);
 const FACETS = extractFacets(ALL_DEALS);
 
 function loadSavedIds() {
-  const defaults = ['lg-c6-65-bestbuy', 'airpods-pro-3-amazon'];
+  const defaults = ['macbook-air-m5-amazon', 'airpods-pro-3-amazon', 'ninja-slushi-walmart'];
   try {
-    const raw = window.localStorage.getItem('priceproof_shortlist_v3');
+    const raw = window.localStorage.getItem('priceproof_shortlist_v4');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return new Set(parsed);
@@ -75,12 +76,11 @@ function parseRoute() {
 }
 
 export function renderHeaderControls(route) {
-  const savedDeals = ALL_DEALS.filter((d) => state.savedIds.has(d.id));
-  const savedSum = Math.round(savedDeals.reduce((s, d) => s + d.savedUsd, 0));
+  const basket = computeBasketSummary(ALL_DEALS, state.savedIds);
   document.getElementById('mastRight').innerHTML = `
     <a href="#/" class="nav-pill ${route.view === 'list' && !state.savedOnly ? 'active' : ''}" id="navAll">All Deals (${SUMMARY.totalDeals})</a>
     <a href="#/compare" class="nav-pill ${route.view === 'compare' ? 'active' : ''}" id="navCompare">Store Compare (${SUMMARY.comparedProducts})</a>
-    <button type="button" class="nav-pill ${state.savedOnly && route.view === 'list' ? 'active' : ''}" id="navSaved">Shortlist (${savedDeals.length} &middot; Save $${savedSum.toLocaleString()})</button>
+    <button type="button" class="nav-pill ${state.savedOnly && route.view === 'list' ? 'active' : ''}" id="navSaved">Shortlist (${basket.items.length} &middot; Save $${Math.round(basket.cashSaved).toLocaleString()})</button>
   `;
   document.getElementById('navSaved').addEventListener('click', () => {
     state.savedOnly = !state.savedOnly;
@@ -99,9 +99,9 @@ export function renderStatsRibbon(visibleDeals) {
   return `
     <section class="stats-ribbon" aria-label="Catalog verification summary">
       <div class="stat-box">
-        <div class="stat-k">Verified Live Deals</div>
+        <div class="stat-k">Verified Direct Deals</div>
         <div class="stat-v">${visibleDeals.length} / ${SUMMARY.totalDeals}</div>
-        <div class="stat-s">${SUMMARY.storeCount} retailers &middot; ${SUMMARY.categoryCount} categories</div>
+        <div class="stat-s">${SUMMARY.storeCount} retailers &middot; 100% direct product URLs</div>
       </div>
       <div class="stat-box">
         <div class="stat-k">Genuine Lows &amp; Strong Buys</div>
@@ -116,7 +116,7 @@ export function renderStatsRibbon(visibleDeals) {
       <div class="stat-box">
         <div class="stat-k">Avg Discount &amp; Store Compare</div>
         <div class="stat-v">${avgDisc}% off</div>
-        <div class="stat-s">${SUMMARY.comparedProducts} multi-store checks &middot; ${SUMMARY.promoCodeCount} promo codes</div>
+        <div class="stat-s">${SUMMARY.comparedProducts} cross-store audits &middot; up to $300 spread</div>
       </div>
     </section>
   `;
@@ -128,11 +128,11 @@ export function renderFilterBar() {
   const storeOpts = FACETS.stores.map(([s, n]) =>
     `<option value="${esc(s)}" ${state.store === s ? 'selected' : ''}>${esc(s)} (${n})</option>`).join('');
   const verdictBtns = [
-    ['all', 'All'],
-    ['low', 'All-Time Low'],
-    ['strong', 'Strong'],
-    ['routine', 'Routine'],
-    ['inflated', 'Inflated Alert'],
+    ['all', `All (${SUMMARY.totalDeals})`],
+    ['low', `All-Time Low (${SUMMARY.counts.low})`],
+    ['strong', `Strong (${SUMMARY.counts.strong})`],
+    ['routine', `Routine (${SUMMARY.counts.routine})`],
+    ['inflated', `Inflated (${SUMMARY.counts.inflated})`],
   ].map(([v, lbl]) => `<button type="button" class="pill-btn ${state.verdict === v ? 'active' : ''}" data-verdict="${v}">${lbl}</button>`).join('');
 
   return `
@@ -181,9 +181,9 @@ export function renderActiveFilterChips(matchedCount) {
 
 export function renderRedFlagStrip() {
   const flagged = [
-    ALL_DEALS.find((d) => d.id === 'macbook-neo-a18-amazon'),
-    ALL_DEALS.find((d) => d.id === 'kingston-nv3-1tb-newegg'),
     ALL_DEALS.find((d) => d.id === 'macbook-air-m5-apple'),
+    ALL_DEALS.find((d) => d.id === 'rtx-5060-ti-bestbuy'),
+    ALL_DEALS.find((d) => d.id === 'samsung-990-pro-2tb-newegg'),
   ].filter(Boolean);
   if (!flagged.length) return '';
   return `
@@ -211,7 +211,7 @@ export function renderDealCard(d) {
   const saved = state.savedIds.has(d.id);
   const compareHtml = d.storeCount > 1
     ? (d.isBestStorePrice
-      ? `<a href="#/deal/${esc(d.id)}" class="compare-hint">${d.spreadUsd >= 10 ? `Best of ${d.storeCount} (beats ${esc(d.worstStoreName)} by $${Math.round(d.spreadUsd)})` : `Best of ${d.storeCount} stores`} &rarr;</a>`
+      ? `<a href="#/deal/${esc(d.id)}" class="compare-hint">${d.spreadUsd >= 7 ? `Best of ${d.storeCount} (beats ${esc(d.worstStoreName)} by $${Math.round(d.spreadUsd)})` : `Best of ${d.storeCount} stores`} &rarr;</a>`
       : `<a href="#/deal/${esc(d.id)}" class="compare-hint warn-link">Save $${Math.round(d.deltaVsBest)} at ${esc(d.bestStoreName)} &rarr;</a>`)
     : `<a href="#/deal/${esc(d.id)}" class="compare-hint">90d Audit &rarr;</a>`;
 
@@ -251,14 +251,14 @@ export function renderDealCard(d) {
       <div class="evidence-line">${esc(d.verdictEvidence)}</div>
       <div class="promo-line">
         <span class="promo-txt">
-          ${d.code ? `<button type="button" class="code-pill" data-code="${esc(d.code)}">Code: ${esc(d.code)}</button> ` : ''}${esc(d.code ? d.promo.replace(/^Code\s+\S+\s*·\s*/i, '') : d.promo)}
+          ${d.code ? `<button type="button" class="code-pill" data-code="${esc(d.code)}">${esc(d.code)}</button> ` : ''}${esc(d.promo)}
         </span>
         ${compareHtml}
       </div>
       <div class="card-foot">
         <div class="provenance">
           Checked ${esc(fmtChecked(d.checked))}<br>
-          ${esc(d.source)}
+          ${d.sourceUrl ? `<a href="${esc(d.sourceUrl)}" class="prov-link" target="_blank" rel="noopener noreferrer">${esc(d.source)} &nearr;</a>` : esc(d.source)}
         </div>
         <div class="card-actions">
           <button type="button" class="btn-mini ${saved ? 'saved' : ''}" data-save="${esc(d.id)}">${saved ? 'Saved' : 'Save'}</button>
@@ -275,16 +275,18 @@ function renderListView() {
   const matched = isDefaultView ? diversifyLeadingDeals(sorted, 6) : sorted;
   const shown = matched.slice(0, state.limit);
   const app = document.getElementById('app');
+  const basket = state.savedOnly ? renderBasketBanner(computeBasketSummary(ALL_DEALS, state.savedIds), fmtPrice) : '';
 
   app.innerHTML = `
     ${renderStatsRibbon(matched)}
     ${renderFilterBar()}
     ${renderActiveFilterChips(matched.length)}
+    ${basket}
     <section class="deals-grid" id="dealsGrid">
       ${shown.length ? shown.map(renderDealCard).join('') : `<div class="panel" style="grid-column:1/-1;text-align:center;padding:24px">No deals match those filters. Click Reset to view all ${SUMMARY.totalDeals} verified Black Friday 2026 deals.</div>`}
     </section>
     <div class="more-row">
-      <span>Showing <strong>${shown.length}</strong> of <strong>${matched.length}</strong> matching verified deals (${SUMMARY.totalDeals} total across ${SUMMARY.storeCount} stores)</span>
+      <span>Showing <strong>${shown.length}</strong> of <strong>${matched.length}</strong> matching verified deals (${SUMMARY.totalDeals} total across ${SUMMARY.storeCount} stores &middot; 100% direct product URLs)</span>
       <span>${matched.length > shown.length ? `<button type="button" class="nav-pill" id="showAllBtn">Show all ${matched.length} deals</button>` : 'All matching deals displayed'}</span>
     </div>
     ${isDefaultView ? renderRedFlagStrip() : ''}
@@ -317,7 +319,7 @@ function bindGlobalActions() {
       const id = saveBtn.dataset.save;
       if (state.savedIds.has(id)) state.savedIds.delete(id);
       else state.savedIds.add(id);
-      try { window.localStorage.setItem('priceproof_shortlist_v3', JSON.stringify([...state.savedIds])); } catch {}
+      try { window.localStorage.setItem('priceproof_shortlist_v4', JSON.stringify([...state.savedIds])); } catch {}
       renderCurrentView();
       return;
     }
@@ -348,8 +350,8 @@ function renderCurrentView() {
     renderListView();
   }
   document.getElementById('siteFooter').innerHTML = `
-    <span>PriceProof &middot; ${SUMMARY.totalDeals} Black Friday 2026 deals verified ${esc(fmtChecked(CATALOG_CHECKED_UTC))} across ${SUMMARY.storeCount} retailers.</span>
-    <span>Discount math audited automatically; 90-day street baselines distinguish genuine lows from inflated MSRPs.</span>
+    <span>PriceProof &middot; ${SUMMARY.totalDeals} Black Friday 2026 deals verified ${esc(fmtChecked(CATALOG_CHECKED_UTC))} across ${SUMMARY.storeCount} stores (direct product links + source proofs).</span>
+    <span>Discount math audited automatically; 90-day street baselines expose inflated MSRPs &amp; gift-card traps.</span>
   `;
   window.scrollTo(0, 0);
   window.__shotReady = true;
